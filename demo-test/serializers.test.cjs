@@ -311,3 +311,37 @@ test('text decoder does not mutate a Uint8Array or its backing bytes', () => {
   assert.equal(new Text().decode(bytes.subarray(1, 6)), 'hello');
   assert.deepEqual(bytes, before);
 });
+
+test('text encoder decodes UTF-8 Uint8Array including empty and Unicode text', () => {
+  for (const text of ['', 'hello world', 'café ☕ 🚀', '  lead\ttrail  ']) {
+    const bytes = Uint8Array.from(Buffer.from(text, 'utf8'));
+    assert.equal(new Text().encode({ body: bytes }), text);
+  }
+});
+
+test('text encoder preserves CRLF and lone newlines in a Uint8Array', () => {
+  const text = 'line one\r\nline two\nline three';
+  const bytes = Uint8Array.from(Buffer.from(text, 'utf8'));
+  assert.equal(new Text().encode({ body: bytes }), text);
+});
+
+test('text encoder respects Uint8Array subarray bounds', () => {
+  const content = Buffer.from('café ☕', 'utf8');
+  const bytes = Uint8Array.from(Buffer.concat([Buffer.from('BAD'), content, Buffer.from('BAD')]));
+  assert.equal(new Text().encode({ body: bytes.subarray(3, 3 + content.length) }), 'café ☕');
+});
+
+test('text encoder does not mutate a Uint8Array or its backing bytes', () => {
+  const bytes = Uint8Array.from(Buffer.from('!hello?', 'utf8'));
+  const before = Uint8Array.from(bytes);
+  assert.equal(new Text().encode({ body: bytes.subarray(1, 6) }), 'hello');
+  assert.deepEqual(bytes, before);
+});
+
+test('text encoder keeps existing non-Uint8Array conversions', () => {
+  const serializer = new Text();
+  const cases = [[0, '0'], [false, 'false'], [{}, '[object Object]']];
+  for (const [body, expected] of cases) {
+    assert.equal(serializer.encode({ body }), expected);
+  }
+});
