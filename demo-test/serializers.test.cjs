@@ -214,6 +214,34 @@ test('text serializer does not mutate requests or buffers', () => {
   assert.deepEqual(body, original);
 });
 
+test('text encoder reads UTF-8 bytes without stripping BOMs', () => {
+  const serializer = new Text();
+  for (const text of ['hello', '', 'café ☕\r\n🌍', '\uFEFFa\uFEFFb']) {
+    const body = Uint8Array.from(Buffer.from(text, 'utf8'));
+    assert.equal(serializer.encode({ body }), text);
+  }
+});
+
+test('text encoder reads only the supplied view and leaves its backing bytes intact', () => {
+  const bytes = Uint8Array.from(Buffer.from('!café?'));
+  const before = bytes.slice();
+  const body = bytes.subarray(1, bytes.length - 1);
+  assert.equal(new Text().encode(Object.freeze({ body })), 'café');
+  assert.deepEqual(bytes, before);
+});
+
+test('text encoder recognizes Uint8Array views from another JS context', () => {
+  const body = require('node:vm').runInNewContext('new Uint8Array([0, 195, 169, 0]).subarray(1, 3)');
+  assert.equal(new Text().encode({ body }), 'é');
+});
+
+test('text encoder preserves custom Buffer and object conversions', () => {
+  const buffer = Buffer.from('raw');
+  buffer.toString = () => 'custom buffer';
+  assert.equal(new Text().encode({ body: buffer }), 'custom buffer');
+  assert.equal(new Text().encode({ body: { toString: () => 'custom object' } }), 'custom object');
+});
+
 test('text serializer preserves content type matching', () => {
   const pattern = new Text().contentType();
 
